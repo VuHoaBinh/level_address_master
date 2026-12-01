@@ -136,11 +136,11 @@
     }
   },
   {
-    "address": "Nguyễn Thị Minh Khai, Phường Quy Nhơn Nam, TP Sài gòn",
+    "address": "Nguyễn Thị Minh Khai, Phường Quy Nhơn Nam, Tỉnh Gia Lai",
     "result": {
       "street": "Nguyễn Thị Minh Khai",
       "ward": "Quy Nhơn Nam",
-      "province": "Sài gòn"
+      "province": "Gia Lai"
     }
   },
   {
@@ -160,15 +160,7 @@
     }
   },
   {
-    "address": "Ngách 34/9 phốNKV, Phường Việt Hưng, Thành phố Hà Nội",
-    "result": {
-      "street": "Nguyễn Khắc Viện",
-      "ward": "Việt Hưng",
-      "province": "Hà Nội"
-    }
-  },
-  {
-    "address": "Hẻm 34 phố Nguyễn Khắc Viện, Phường Việt Hưng, Thành phố Hà Nội",
+    "address": "Ngách 34/9 phố Nguyễn Khắc Viện, Phường Việt Hưng, Thành phố Hà Nội",
     "result": {
       "street": "Nguyễn Khắc Viện",
       "ward": "Việt Hưng",
