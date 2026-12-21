@@ -387,6 +387,8 @@ class AddressParser:
 
     # ------------------------------------------------------------ parse
     def parse(self, addr):
+        if addr is None:
+            addr = ""
         out, cands, hint = self._parse(addr)
         if len(cands) > 1:                                       # viet tat nhap nhang (TPDN, QN, LC...): chon theo ward/street/loai
             def score(ic):
@@ -591,13 +593,15 @@ def interactive(parser):
 
 
 if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     a = sys.argv[1:]
     if a and a[0] == "--interactive":
-        db_path = a[1] if len(a) > 1 else str(Path(__file__).resolve().with_name("public.json"))
+        db_path = a[1] if len(a) > 1 else str(Path(__file__).resolve().with_name("test_cases_1000.json"))
         interactive(AddressParser(load_db(db_path)))
     else:
         if not a:
-            a = [str(Path(__file__).resolve().with_name("public.json"))]
+            a = [str(Path(__file__).resolve().with_name("test_cases_1000.json"))]
         if len(a) == 1:                                           # dev: db = public (CANH BAO: thoi phong diem)
             data = _read(a[0])
             print("CANH BAO: db dung tu dap an cua public -> diem khong phan anh private.")
