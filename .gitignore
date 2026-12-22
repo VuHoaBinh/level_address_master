@@ -1,0 +1,16 @@
+# Ignore all at root
+/*
+
+# Keep: this file, G_01, files tracked in base branch, in-list tests, tools
+!/.gitignore
+!/G_01/
+!/G_01.zip
+!/test_cases_5000.json
+!/test_cases_viet_inlist.json
+!/tools/
+
+# Never keep, even in G_01
+.env
+.venv/
+__pycache__/
+.ipynb_checkpoints/
