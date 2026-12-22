@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 TEAM_NAME = 'G_01'
 
 import gc
@@ -8,12 +7,12 @@ import time
 import unicodedata
 from collections import Counter, defaultdict
 from functools import lru_cache
-from math import comb
+from heapq import nlargest
+from math import comb, log, sqrt
 from pathlib import Path
 
-# NOTE: you MUST change this cell
-# New methods / functions must be written under class Solution.
 class Solution:
+    BEAM_WIDTH = 8
     FIELDS = ("street", "ward", "province")
     STREET, WARD, PROVINCE = range(3)
     MARKERS = (
@@ -40,14 +39,15 @@ class Solution:
         self.edges = defaultdict(set)
         self.edits = defaultdict(set)
         self.frequency = Counter()
+        self.street_pairs = Counter()
+        self.syllables = set()
+        self.street_mentions = Counter()
         self.links = defaultdict(set)
         if isinstance(address_links, (str, Path)):
             address_links = json.loads(Path(address_links).read_text(encoding="utf8"))
         for link in address_links:
             self.links[link["street"]].add((link["ward"], link["province"]))
 
-        # A bit represents a name. First build postings for distinct words,
-        # then share each word's subsequences among all its occurrences.
         self.postings = defaultdict(int)
         self.lengths = defaultdict(int)
         self.width = [0] * 3
@@ -58,6 +58,13 @@ class Solution:
                 if not words:
                     continue
                 self.frequency[field, words[0]] += 1
+                self.syllables.update(words)
+                if field == self.STREET:
+                    if len(words) >= 2 and all(w.isalpha() for w in words):
+                        self.street_pairs[tuple(words[:2])] += 1
+                    parent = re.match(r"^(?:hẻm|ngõ|ngách|kiệt) +\d[\w/.-]* +(?:đường +|phố +)?(.+)$", name, re.I)
+                    if parent:
+                        self.street_mentions[parent[1]] += 1
                 self._index(field, name, words)
                 if field != self.STREET:
                     hint, tail = self._component_words(name)
@@ -71,7 +78,6 @@ class Solution:
                 for pos, word in enumerate(words):
                     slots[field, pos, word] |= bit
         for (field, pos, word), mask in slots.items():
-            # Index short fragments only. Verify the full sequence during scoring.
             for spelling in {word, self._fold(word)}:
                 fragments = {""}
                 for ch in spelling:
@@ -123,69 +129,71 @@ class Solution:
 
     @staticmethod
     @lru_cache(maxsize=32768)
-    def _ways(fragment, word):
-        """Count ordered embeddings of a fragment in a word."""
+    def _ways(fragment, word, weighted=False):
         counts = [1] + [0] * len(fragment)
         for ch in word:
             for j in range(len(fragment) - 1, -1, -1):
                 if fragment[j] == ch:
-                    counts[j+1] += counts[j]
+                    counts[j+1] += counts[j] * (1.1 if weighted and ch.isupper() else 1)
         return counts[-1]
 
     @classmethod
-    def _matches_fragments(cls, fragments, words):
-        """Count alignments, allowing whole words to disappear."""
+    def _matches_fragments(cls, fragments, words, weighted=False):
         counts = [1] + [0] * len(fragments)
         for word in words:
             for i in range(len(fragments) - 1, -1, -1):
                 if counts[i]:
-                    counts[i+1] += counts[i] * cls._ways(fragments[i], word)
+                    counts[i+1] += counts[i] * cls._ways(fragments[i], word, weighted)
         return counts[-1]
 
-    def _recover(self, field, fragments, fold):
+    def _alignments(self, field, fragments, fold, weighted=False):
         observed = "".join(fragments)
         digits = "".join(c for c in observed if c.isdigit())
         k = sum(c.isalpha() for c in observed)
         minimum = 1 if digits else 2
         if not minimum <= k <= 35 or len(fragments) > self.width[field]:
             return ()
-        # Bit-parallel subsequence search across word positions.
         masks = [-1] + [0] * len(fragments)
         for pos in range(self.width[field]):
             for i in range(min(pos + 1, len(fragments)) - 1, -1, -1):
                 masks[i+1] |= masks[i] & self.postings.get((field, pos, fragments[i][:4]), 0)
-        best = 0
-        winners = []
         sparse = sum(len(f) == 1 for f in fragments) > len(fragments) / 2
         upper = 0.60 if sparse else 0.75
+        floor = 0.005 if weighted else 0.01
         for n in range(k + 1, 5*k//2 + 1):
             possible = masks[-1] & self.lengths.get((field, digits, n), 0)
             if not possible:
                 continue
-            # Conditional on the number deleted, every subset is equally
-            # likely. Mix ordinary drops with severe damage near 60% loss.
-            # Retained fraction for 25–60% loss, allowing for rounding.
             overlap = max(0, min(upper, k/n) - max(0.40, (k-1)/n))
-            prior = 0.01 + overlap / (upper - 0.40) + 2 * (k == n - 3*n//5)
+            prior = floor + overlap / (upper - 0.40) + 2 * (k == n - 3*n//5)
             weight = prior / comb(n, k)
             while possible:
                 bit = possible & -possible
                 possible ^= bit
                 name = self.names[field][bit.bit_length()-1]
-                words = self.TOKEN.findall(self._fold(name) if fold else name)
-                ways = self._matches_fragments(fragments, words)
+                value = self._fold(name) if fold else name
+                words = value.split() if weighted else self.TOKEN.findall(value)
+                ways = self._matches_fragments(fragments, words, weighted)
                 if not ways:
                     continue
                 score = ways * weight
-                # Long surviving fragments make a whole missing word less likely.
                 if k > 2 * len(fragments):
                     score *= 0.60 ** (len(words) - len(fragments))
-                if score > best:
-                    winners = []
-                    best = score
-                if score == best:
-                    winners.append(name)
+                yield name, log(score) if weighted else score
+
+    def _recover(self, field, fragments, fold):
+        best = 0
+        winners = []
+        for name, score in self._alignments(field, fragments, fold):
+            if score > best:
+                winners = []
+                best = score
+            if score == best:
+                winners.append(name)
         return winners
+
+    class _Initials(tuple):
+        pass
 
     def _short_forms(self, field, text, words):
         code = "".join(words).casefold()
@@ -193,8 +201,7 @@ class Solution:
             names = self.codes.get((field, code)) or self.codes.get((field, self._fold(code)), ())
             if names:
                 exact = [n for n in names if "".join(w[0] for w in n.split()).casefold() == code]
-                return exact or names
-        # Preserve title-case boundaries, including NgVnLinh and NCTru.
+                return self._Initials(exact or names)
         pieces = []
         for word in words:
             start = 0
@@ -242,13 +249,47 @@ class Solution:
                     found.add(name)
         return found
 
+    def _looks_complete(self, field, words):
+        if len(words) < 2 or not all(w.isalpha() and w.istitle() and len(w) > 1 for w in words):
+            return False
+        name = " ".join(words)
+        if field == self.STREET and name in self.street_mentions:
+            return True
+        return all(w in self.syllables for w in words)
+
     def _match(self, field, text, marked, fuzzy=True, fold=False):
+        score, names = self._lookup(field, text, marked, fuzzy, fold)
+        if field != self.STREET or not marked or not fuzzy or score >= 95:
+            return score, names
+        parts = text.split()
+        if not parts or sum(map(len, parts)) > 32 or not all(w.isalpha() for w in parts):
+            return score, names
+        if len(parts) == 1 and text.isupper():
+            return score, names
+        if any(ch.isupper() for w in parts for ch in w[1:]):
+            return score, names
+        if score == 85 and len(parts[-1]) > 1:
+            return score, names
+        if (score == 74 and not fold and all(w.istitle() and len(w) >= 2 for w in parts)
+                and any(len(n) == len(text.strip()) for n in names)):
+            return score, names
+
+        matches = self._alignments(field, parts, fold, weighted=True)
+        candidates = nlargest(self.BEAM_WIDTH, matches, key=lambda pair: pair[1])
+        if not candidates:
+            return score, names
+        peak = candidates[0][1]
+        ranked = {name: value - peak for name, value in candidates}
+        for name in sorted(names):
+            ranked.setdefault(name, -1.0)
+        return max(score, 65), ranked
+
+    def _lookup(self, field, text, marked, fuzzy, fold):
         words = self.TOKEN.findall(text)
         if not words:
             return 0, ()
         key = "".join(words).casefold()
         folded = self._fold(key)
-        # Capitals inside a joined abbreviation carry word boundaries.
         if re.fullmatch(r"[A-Z]+[A-Z][a-z]+", text):
             short = self._short_forms(field, text, words)
             if short:
@@ -261,7 +302,6 @@ class Solution:
                 return 65, recovered
         exact = self.exact.get((field, key)) or self.exact.get((field, folded))
         if exact:
-            # Prefer the literal word boundaries before trying a joined name.
             literal = [n for n in exact if n.casefold() == text.strip().casefold()]
             if literal:
                 return 100, literal
@@ -270,6 +310,8 @@ class Solution:
         if field == self.PROVINCE and folded in self.ALIASES:
             return 95, self.exact.get((field, self.ALIASES[folded]), ())
         if len(key) < 2 and not (marked and field == self.PROVINCE):
+            return 0, ()
+        if marked and field != self.STREET and self._looks_complete(field, words):
             return 0, ()
         short = self._short_forms(field, text, words)
         if short:
@@ -288,7 +330,6 @@ class Solution:
         if edits:
             precise = [n for n in edits if abs(len(n.replace(" ", "")) - len(key)) <= 1
                        and sum(a != b for a, b in zip(n.replace(" ", "").casefold(), key)) <= 1]
-            # Prefer a literal one-character omission with intact word boundaries.
             omissions = [n for n in edits if len(n) == len(text) + 1
                          and len(n.split()) == len(words)
                          and self._ways(text.casefold(), n.casefold())]
@@ -315,12 +356,13 @@ class Solution:
             return options
         street = text if literal else self.HOUSE.sub("", text)
         if street != text and not self.PREFIX[0].match(street):
-            # A date-like street can itself begin with a number.
-            for match in re.finditer(r"\s+", text):
+            prefix_length = len(text) - len(street)
+            for match in re.finditer(r"\s+", text[:prefix_length]):
                 suffix = text[match.end():]
                 if (0, "".join(self.TOKEN.findall(suffix.casefold()))) in self.exact:
                     street = suffix
                     break
+        complete_street = street != text and self._looks_complete(self.STREET, street.split())
         for field in range(3):
             value = street if field == self.STREET else text
             prefix = self._marker(field, value)
@@ -332,6 +374,8 @@ class Solution:
                 if names:
                     options[field] = (score + 25, names)
             score, names = self._match(field, value, False, False)
+            if field == self.STREET and complete_street and score < 100:
+                continue
             if not names and value.isalpha() and value.isupper():
                 glued = self.PREFIX[field].match(value)
                 if glued and len(glued[1]) >= 2:
@@ -342,12 +386,15 @@ class Solution:
         if options or not fuzzy:
             return options
         for field in range(3):
+            if field == self.STREET and complete_street:
+                continue
             score, names = self._match(field, street if field == self.STREET else text, False)
             if names:
                 options[field] = (score, names)
         return options
 
     def _rank(self, field, choices, labels):
+        initials = isinstance(choices, self._Initials)
         if field == self.STREET and self.links:
             supported = [s for s in choices if any(
                 (not labels[1] or labels[1] == ward) and (not labels[2] or labels[2] == province)
@@ -356,13 +403,39 @@ class Solution:
                 choices = supported
         if field != self.STREET:
             return sorted(choices)
-        return sorted(choices, key=lambda n: (-self.frequency[field, n.split()[0]], n))
+        if len(choices) == 1:
+            return list(choices)
+        same_code = len({tuple(w[0] for w in n.split()) for n in choices}) == 1
+
+        locality = set(" ".join(labels[1:]).split())
+
+        def priority(name):
+            words = name.split()
+            if not initials:
+                mentions = self.street_mentions[name] if same_code else 0
+                return -mentions, -self.frequency[field, words[0]], name
+            return (
+                name not in labels[1:],
+                -len(locality.intersection(words)),
+                -self.street_pairs[tuple(words[:2])],
+                -self.frequency[field, words[0]],
+                -self.street_mentions[name],
+                name,
+            )
+
+        order = sorted(choices, key=priority)
+        if initials:
+            def evidence(name):
+                common = locality.intersection(name.split())
+                weight = sum(1 / sqrt(1 + self.frequency[field, w]) for w in sorted(common))
+                return name == labels[1], name == labels[2], weight
+
+            order.sort(key=evidence, reverse=True)
+        return order
 
     def _segments(self, text):
-        """Build a lattice of complete fields when a separator is missing."""
         parts = []
         for chunk in self.SEPARATOR.split(text):
-            # A dash can belong to an administrative name.
             if self.DASH.search(chunk) and not any(
                 score >= 100 for score, _ in self._options(chunk, fuzzy=False).values()
             ):
@@ -377,7 +450,6 @@ class Solution:
             ):
                 yield options
                 continue
-            # A split must explain the whole component, with no repeated field.
             paths = {(0, 0): (0, [])}
             for start in range(len(words)):
                 active = [(mask, result) for (end, mask), result in paths.items()
@@ -405,7 +477,6 @@ class Solution:
         return self._parse(s)[0]
 
     def street_candidates(self, s, limit=3):
-        """Expose tied street choices for review without changing process()."""
         return self._parse(s)[1][:max(0, limit)]
 
     def _parse(self, s):
@@ -414,8 +485,6 @@ class Solution:
         text = unicodedata.normalize("NFKC", s)
         text = re.sub(r"\bq\.?\s*l\.?\s*(\d+\w*)", r"Quốc Lộ \1", text, flags=re.I)
         parts = list(self._segments(text))
-        # Maximum-weight assignment with one slot per field. Keep all
-        # tied names until ward and province evidence is available.
         states = {0: (0, ((), (), ()))}
         for index, options in enumerate(parts):
             for mask, (total, names) in list(states.items()):
@@ -429,16 +498,45 @@ class Solution:
                         states[mask | bit] = (value, updated)
         _, choices = max(states.values(), key=lambda item: item[0])
         labels = ["", "", ""]
+        options = [[("", 0)] for _ in self.FIELDS]
         streets = []
         for field in (self.PROVINCE, self.WARD, self.STREET):
-            if choices[field]:
-                ranked = self._rank(field, choices[field], labels)
-                labels[field] = ranked[0]
-                if field == self.STREET:
-                    streets = ranked
+            candidates = choices[field]
+            if not candidates:
+                continue
+            ranked = self._rank(field, candidates, labels)
+            if isinstance(candidates, dict):
+                ranked.sort(key=candidates.get, reverse=True)
+                options[field] = [(n, candidates[n]) for n in ranked[:self.BEAM_WIDTH]]
+            else:
+                options[field] = [(n, -log(i)) for i, n in enumerate(ranked[:self.BEAM_WIDTH], 1)]
+            labels[field] = ranked[0]
+            if field == self.STREET:
+                streets = ranked
+        if sum(len(group) > 1 for group in options) >= 2:
+            labels = self._decode(options)
+            if labels[0] in streets:
+                streets.remove(labels[0])
+                streets.insert(0, labels[0])
         return dict(zip(self.FIELDS, labels)), streets
 
-# Local input files are supplied alongside the notebook.
+    @staticmethod
+    def _affinity(a, b):
+        if not a or not b:
+            return 0
+        common = set(a.split()).intersection(b.split())
+        return (a == b) + sum(1 / sqrt(1 + len(w)) for w in sorted(common))
+
+    def _decode(self, options):
+        beam = [(0, ())]
+        for group in reversed(options):
+            expanded = []
+            for score, path in beam:
+                for name, weight in group:
+                    support = sum(self._affinity(name, prior) for prior in path)
+                    expanded.append((score + weight + support, path + (name,)))
+            beam = nlargest(self.BEAM_WIDTH, expanded, key=lambda item: item[0])
+        return beam[0][1][::-1]
 
 def _judge_normalize(s: str, context=None):
     return s
@@ -544,17 +642,13 @@ for test_idx, data_point in enumerate(data):
             0,
             0,
         ])
-        # any failure count as a zero correct
         pass
     correct += ok
 
-
     if not summary_only:
-        # responsive stuff
         print(f"Test {test_idx:5d}/{len(data):5d}")
         print(f"Correct: {ok}/3")
         print(f"Time Executed: {timer[-1] / 1_000_000_000:.4f}")
-
 
 print(f"-"*30)
 total = len(data) * 3

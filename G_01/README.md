@@ -38,11 +38,15 @@ Thuật toán dùng quy hoạch động để chọn cách tách địa chỉ v�
 
 Với tên bị mất chữ, chương trình dùng các dãy bit để lọc tên theo vị trí từ và chữ số. Sau đó, mô hình kênh nhiễu đếm số cách giữ lại các ký tự theo đúng thứ tự. Nếu tên gốc có n chữ và đầu vào còn k chữ, điểm dựa trên số cách khớp chia cho số tổ hợp chập k của n, có điều chỉnh theo mức mất chữ giả định. Các trọng số là ước lượng thực nghiệm. Thuật toán không nhận tỷ lệ mất chữ của từng đầu vào.
 
-Nếu nhiều tên cùng khớp mã viết tắt, ba danh sách độc lập có thể không đủ để xác định duy nhất đáp án. Khi vẫn còn hòa điểm, tên đường được ưu tiên theo tần suất từ đầu trong danh sách rồi theo thứ tự chuỗi. Với phường và tỉnh, chương trình chọn theo thứ tự chuỗi.
+Nếu nhiều tên cùng khớp mã viết tắt, ba danh sách độc lập có thể không đủ để xác định duy nhất đáp án. Với mã chỉ gồm chữ đầu như `PL` hay `P.L`, chương trình ưu tiên tên trùng địa danh đã nhận diện, sau đó xét độ hiếm và số lượng từ chung, tần suất cụm hai từ đầu, tần suất từ đầu và số lần được nhắc trong tên hẻm, ngõ, ngách hoặc kiệt. Đây là dấu hiệu gợi ý, không xác nhận quan hệ địa lý. Với các dạng khớp khác có cùng chữ đầu, chương trình vẫn xét số lần được nhắc trong tên hẻm trước tần suất từ đầu. Với phường và tỉnh, chương trình chọn theo thứ tự chuỗi.
 
 Nếu bên gọi có dữ liệu quan hệ được phép sử dụng, có thể truyền danh sách các bản ghi `street`, `ward`, `province` qua tham số `address_links` của `Solution`. Thuật toán dùng tên phường và tỉnh đã khớp để lọc các tên đường viết tắt. Luồng chấm mặc định dùng ba danh sách đã cấp và không truyền quan hệ bổ sung. Dữ liệu mô phỏng quan hệ nằm riêng ngoài thư mục bài nộp.
 
 Khi cần xem các tên đường đồng điểm, dùng `solution.street_candidates(address, limit=3)`. Hàm này chỉ phục vụ kiểm tra. Hàm chấm `process()` vẫn trả về một giá trị cho mỗi trường. Với từ rút gọn giữ cả chữ đầu lẫn cuối, điểm khớp dãy ký tự tăng từ 1 lên 1,5.
+
+Khi gặp tên đường sau số nhà hoặc địa danh có tiền tố hành chính, chương trình hạn chế sửa gần đúng nếu các từ đều có vẻ đầy đủ và đã xuất hiện trong từ điển. Quy tắc này có thể bỏ sót lỗi gõ tạo thành một từ hợp lệ.
+
+Khi ít nhất hai trường còn nhiều lựa chọn, thuật toán giữ tối đa tám phương án sau mỗi bước, theo thứ tự tỉnh, phường rồi đường. Điểm của mỗi phương án kết hợp mức khớp từng tên và các từ chung giữa các thành phần. Mỗi địa chỉ được xử lý độc lập.
 
 ## Định dạng dữ liệu
 
