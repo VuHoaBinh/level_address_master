@@ -24,7 +24,7 @@ class Solution:
                               re.IGNORECASE) for m in MARKERS)
     HOUSE = re.compile(
         r"^(?:(?:(?:số|so|ngõ|ngo|ngách|ngach|hẻm|hem|kiệt|kiet)\s+)?"
-        r"\d+(?:/\d+)*[a-zđ]?\s+)+(?:[a-z]\s+(?=đường\b))?", re.I)
+        r"\d+[a-zđ]?(?:/\d+[a-zđ]?)*\s+)+(?:[a-z]\s+(?=đường\b))?", re.I)
     SEPARATOR = re.compile(r"[,;|\n]+")
     DASH = re.compile(r"\s+[–-]\s+")
     OTHER = re.compile(r"^(?:quận|huyện|quan|huyen|khu phố|thôn|ấp|việt nam)\b", re.I)
@@ -346,24 +346,45 @@ class Solution:
             return 60, precise or edits
         return 45, self.edges.get((field, key), ())
 
+    def _street_part(self, text):
+        house = self.HOUSE.match(text)
+        if not house and not self.PREFIX[self.STREET].match(text):
+            return text, ()
+
+        prefix = house[0] if house else ""
+        cuts = [0] + [m.end() for m in re.finditer(r"\s+", prefix)]
+        matches = []
+        for start in cuts:
+            candidate = text[start:]
+            literal = " ".join(candidate.casefold().split())
+            folded = self._fold(literal)
+            key = "".join(self.TOKEN.findall(folded))
+            for name in self.exact.get((self.STREET, key), ()):
+                original = " ".join(name.casefold().split())
+                if self._fold(original) == folded:
+                    score = (len(literal), original == literal)
+                    matches.append((score, candidate, name))
+
+        if not matches:
+            return text[len(prefix):], ()
+        best, street, _ = max(matches)
+        return street, [name for score, _, name in matches if score == best]
+
     def _options(self, raw, fuzzy=True):
         text = raw.strip()
         options = {}
         if not text:
             return options
-        literal = self.exact.get((self.STREET, "".join(self.TOKEN.findall(text.casefold()))))
-        if self.OTHER.match(text) and not literal:
-            return options
-        street = text if literal else self.HOUSE.sub("", text)
-        if street != text and not self.PREFIX[0].match(street):
-            prefix_length = len(text) - len(street)
-            for match in re.finditer(r"\s+", text[:prefix_length]):
-                suffix = text[match.end():]
-                if (0, "".join(self.TOKEN.findall(suffix.casefold()))) in self.exact:
-                    street = suffix
-                    break
+        if self.OTHER.match(text):
+            key = "".join(self.TOKEN.findall(text.casefold()))
+            if (self.STREET, key) not in self.exact:
+                return options
+        street, exact_streets = self._street_part(text)
         complete_street = street != text and self._looks_complete(self.STREET, street.split())
         for field in range(3):
+            if field == self.STREET and exact_streets:
+                options[field] = (100, exact_streets)
+                continue
             value = street if field == self.STREET else text
             prefix = self._marker(field, value)
             if prefix:
