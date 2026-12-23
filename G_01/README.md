@@ -1,102 +1,62 @@
-# Hướng dẫn chạy và nộp bài
+# G_01 — Phân tách địa chỉ tiếng Việt
 
-Chương trình phân tích địa chỉ tiếng Việt và trả về ba trường: tên đường (`street`), phường/xã (`ward`) và tỉnh/thành phố (`province`). Phần xử lý nằm trong lớp `Solution`; `process()` nhận địa chỉ và trả về kết quả.
+Mở `G_01.ipynb` để chạy bài. Phương thức `Solution.process(address)` nhận một địa chỉ và trả về ba trường `street` (đường), `ward` (phường/xã) và `province` (tỉnh/thành phố). Thành phần không xác định được trả về chuỗi rỗng `""`.
 
-## Các tệp
+## Cấu trúc bài nộp
+
+Tệp nén `G_01.zip` chứa một thư mục gốc duy nhất là `G_01/`. Sau khi giải nén, hệ thống chấm tự động cần tìm thấy cả hai tệp mã nguồn tại `G_01/G_01.ipynb` và `G_01/G_01.py`.
 
 ```text
-G_01/
-├── G_01.ipynb
-├── G_01.py
-├── README.md
-├── test.json
-├── list_province.txt
-├── list_ward.txt
-├── list_street.txt
-└── G_01.xlsx
+G_01.zip
+└── G_01/
+    ├── G_01.ipynb
+    ├── G_01.py
+    ├── G_01.xlsx
+    ├── README.md
+    ├── list_province.txt
+    ├── list_street.txt
+    ├── list_ward.txt
+    └── test.json
 ```
 
-## Chấm JSON và nhập địa chỉ
+Trước khi nộp, kiểm tra `TEAM_NAME = 'G_01'` trong cả hai tệp mã nguồn. Nếu đã chạy lại notebook, chọn **Clear all outputs**, lưu notebook rồi nén lại thư mục `G_01`. Mở ZIP để kiểm tra hai đường dẫn trên và tránh lồng thêm một cấp thư mục.
 
-Từ thư mục gốc của repository, chạy bằng Python 3.10 trở lên. Hai script chỉ cần thư viện chuẩn. Giữ `run_address.py` cạnh `run_tests.py` vì chúng dùng chung hàm nạp lớp `Solution` từ notebook và đối chiếu với bản Python.
+## Các tệp trong thư mục G_01
 
-| Mục đích | Lệnh |
+| Tệp | Nội dung |
 | --- | --- |
-| Chấm 200 địa chỉ public | `python run_tests.py G_01/test.json` |
-| Chấm 5.000 địa chỉ mô phỏng | `python run_tests.py` |
-| Chấm JSON riêng với từ điển public | `python run_tests.py custom.json --data G_01` |
-| Chấm JSON riêng với từ điển mở rộng | `python run_tests.py custom.json --data G_01_test_5000.zip` |
-| Nhập từng địa chỉ với từ điển public | `python run_address.py` rồi nhập `Exit` để dừng |
+| `G_01.ipynb` | Notebook chính, gồm 7 cell từ khai báo tên nhóm đến chấm điểm và xuất báo cáo. |
+| `G_01.py` | Bản xuất trực tiếp từ Google Colab. Tệp giữ các lệnh IPython bắt đầu bằng `!`, nên không chạy trực tiếp bằng `python G_01.py`. |
+| `list_street.txt` | Danh sách tên đường. |
+| `list_ward.txt` | Danh sách tên phường, xã. |
+| `list_province.txt` | Danh sách tên tỉnh, thành phố. |
+| `test.json` | 200 địa chỉ public cùng đáp án của từng trường. |
+| `G_01.xlsx` | Báo cáo kết quả public. Cell 7 ghi đè tệp này sau mỗi lần chạy. |
+| `README.md` | Hướng dẫn chạy và đọc kết quả. |
 
-Khi không có `--data`, script tìm đủ ba tệp `list_*.txt` cạnh JSON trước, sau đó mới tìm `G_01_test_5000.zip` cạnh script. Nếu dùng ZIP riêng, đặt ba tệp ở cấp gốc trong ZIP. Kiểm tra dòng **Từ điển** trong kết quả để biết bộ dữ liệu đang dùng.
+## Chạy public từ kernel mới trong Jupyter
 
-Một ca chỉ đúng khi cả ba trường trùng khớp chính xác. Script cũng đếm riêng từng trường và đo thời gian trung bình, tối đa của `process()` theo mili giây, không tính đọc tệp và khởi tạo chỉ mục.
+Đặt notebook, `test.json` và ba tệp `list_*.txt` trong cùng thư mục làm việc. Đóng `G_01.xlsx` nếu đang mở.
 
-### Hai gói ZIP
+1. Mở `G_01.ipynb`, chọn **Kernel → Restart Kernel** và chờ kernel sẵn sàng.
+2. Chạy lần lượt cell **1 → 2 → 3**. Cell 3 gọi pip để chuẩn bị các thư viện. Nếu vừa cài hoặc cập nhật gói và cần khởi động lại kernel, hãy chạy lại từ cell 1 sau khi khởi động lại.
+3. Chạy cell **4 → 5** để nhập thư viện và định nghĩa lớp `Solution`.
+4. **Bỏ qua cell 6 khi dùng dữ liệu local.** Không chọn **Run All** vì cell 6 xóa `test.json` rồi tải lại dữ liệu từ Google Drive. Nếu giảng viên thay cell 6 để cấp dữ liệu private, chạy cell thay thế theo hướng dẫn của giảng viên.
+5. Chạy nguyên cell **7** để chấm điểm và xuất `G_01.xlsx`.
 
-- `G_01.zip` là gói bài nộp public. Giải nén và chạy theo mục **Chạy offline** bên dưới.
-- `G_01_test_5000.zip` dùng để kiểm thử riêng. Giải nén vào thư mục trống và chạy `python run_tests.py` tại đó. Gói có hai script, mã nguồn trong `G_01/`, `test_cases_5000.json` và từ điển mở rộng gồm 23.800 tên đường, 1.296 tên phường/xã và 34 tỉnh/thành phố. Không giải nén đè lên bộ public.
+Khi không có Internet, kernel cần truy cập được NumPy, pandas và XlsxWriter. Nếu thiếu gói, cần có nguồn cài đặt cục bộ. Để pip trong cell 3 và 7 không truy vấn kho trực tuyến, đặt `PIP_NO_INDEX=1` và `PIP_DISABLE_PIP_VERSION_CHECK=1` trong môi trường khởi chạy Jupyter. Gói `gdown` ở cell 3 chỉ phục vụ tải dữ liệu ở cell 6.
 
-Bộ mô phỏng có sử dụng dữ liệu © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) theo [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Kết quả trên bộ này chỉ dùng để so sánh các phiên bản thuật toán.
+## Chạy trên Google Colab có Internet
 
-## Chạy offline
+1. Tải `G_01.ipynb` lên Google Colab và mở trong một phiên mới có sẵn NumPy.
+2. Chọn **Runtime → Run all**. Cell 3 cài các gói cần thiết. Cell 6 tải bộ public và ba danh sách địa danh từ Google Drive vào thư mục làm việc. Các tệp trùng tên sẽ bị thay thế.
+3. Kiểm tra kết quả dưới cell 7. Trong mục **Files**, tải `G_01.xlsx` về máy trước khi kết thúc phiên.
 
-Chuẩn bị Python 3.10 trở lên cùng `pandas` và `xlsxwriter` trước khi ngắt mạng. Phần phân tích địa chỉ chỉ dùng thư viện chuẩn Python. Hai thư viện trên dùng để lập báo cáo.
+## Đọc kết quả
 
-Giải nén gói bài nộp. Trong thư mục `G_01` chứa bốn tệp dữ liệu, chạy lệnh sau.
+Mỗi địa chỉ được chấm độc lập theo ba trường. Với 200 địa chỉ public, cột `total` bằng 600. Điểm trên thang 10 được tính bằng `10 × correct / total`, làm tròn đến hai chữ số thập phân.
 
-```powershell
-python G_01.py
-```
+- Trang `summary` hiển thị số trường đúng, tổng số trường, điểm, thời gian tối đa và trung bình cho mỗi địa chỉ.
+- Trang `details` liệt kê từng địa chỉ, đáp án, dự đoán, kết quả so sánh từng trường và thời gian xử lý.
 
-Với Jupyter, mở `G_01.ipynb` tại cùng thư mục và chọn **Run All**. Nếu dùng Colab, tải trước `test.json` và ba tệp `list_*.txt` vào thư mục làm việc của phiên chạy. Cả hai phiên bản đọc trực tiếp các tệp tại chỗ và ghi đè báo cáo `G_01.xlsx` mỗi lần chạy.
-
-## Quy tắc xử lý
-
-Khi địa chỉ bắt đầu bằng số nhà, chương trình xét các vị trí có thể bắt đầu tên đường trong phần tiền tố. Tên đầy đủ dài nhất khớp từ điển được ưu tiên, kể cả khi chứa số, hẻm hoặc ngách. Nếu cả hai cách viết có dấu và không dấu đều khớp, chương trình ưu tiên chính tả gốc. Ví dụ với `22/2 Ngách 41/22 Phố Trung Kiên`, chỉ bỏ `22/2` khi từ điển có `Ngách 41/22 Phố Trung Kiên`. Nếu chỉ có `Trung Kiên`, chương trình tiếp tục xét tên ngắn hơn.
-
-Khi có nhiều cách viết liền giống nhau, chương trình ưu tiên tên giữ nguyên khoảng trắng. Dấu gạch ngang được giữ nếu cả cụm đã khớp một địa danh. Với dạng như `NgVnLinh`, chương trình tách ở chữ hoa rồi xét lần lượt các từ cùng chữ đầu. Mỗi từ khớp nguyên được 3 điểm, tiền tố được 2 điểm, dãy ký tự còn đúng thứ tự được 1 điểm nếu từ cuối khớp nguyên. Các trọng số được đặt thủ công, không cần huấn luyện hay kết nối mạng.
-
-Lớp `Solution` lập chỉ mục từ ba danh sách đầu vào. Mỗi trường trả về tên theo đúng cách viết trong danh sách tương ứng hoặc chuỗi rỗng nếu không xác định được. Chương trình không kiểm tra địa danh có thuộc cùng một khu vực ngoài thực tế hay không.
-
-Thuật toán dùng quy hoạch động để chọn cách tách địa chỉ và gán mỗi trường tối đa một lần. Khi thiếu dấu phẩy, chương trình thử các vị trí ngắt giữa các từ. Chữ đầu có dấu được ưu tiên trước dạng không dấu, chẳng hạn `ĐH` và `DH` được phân biệt nếu từ điển có cả hai.
-
-Với tên bị mất chữ, chương trình dùng các dãy bit để lọc tên theo vị trí từ và chữ số. Sau đó, mô hình kênh nhiễu đếm số cách giữ lại các ký tự theo đúng thứ tự. Nếu tên gốc có n chữ và đầu vào còn k chữ, điểm dựa trên số cách khớp chia cho số tổ hợp chập k của n, có điều chỉnh theo mức mất chữ giả định. Các trọng số là ước lượng thực nghiệm. Thuật toán không nhận tỷ lệ mất chữ của từng đầu vào.
-
-Nếu nhiều tên cùng khớp mã viết tắt, ba danh sách độc lập có thể không đủ để xác định duy nhất đáp án. Với mã chỉ gồm chữ đầu như `PL` hay `P.L`, chương trình ưu tiên tên trùng địa danh đã nhận diện, sau đó xét độ hiếm và số lượng từ chung, tần suất cụm hai từ đầu, tần suất từ đầu và số lần được nhắc trong tên hẻm, ngõ, ngách hoặc kiệt. Đây là dấu hiệu gợi ý, không xác nhận quan hệ địa lý. Với các dạng khớp khác có cùng chữ đầu, chương trình vẫn xét số lần được nhắc trong tên hẻm trước tần suất từ đầu. Với phường và tỉnh, chương trình chọn theo thứ tự chuỗi.
-
-Nếu bên gọi có dữ liệu quan hệ được phép sử dụng, có thể truyền danh sách các bản ghi `street`, `ward`, `province` qua tham số `address_links` của `Solution`. Thuật toán dùng tên phường và tỉnh đã khớp để lọc các tên đường viết tắt. Luồng chấm mặc định dùng ba danh sách đã cấp và không truyền quan hệ bổ sung.
-
-Khi cần xem các tên đường đồng điểm, dùng `solution.street_candidates(address, limit=3)`. Hàm này chỉ phục vụ kiểm tra. Hàm chấm `process()` vẫn trả về một giá trị cho mỗi trường. Với từ rút gọn giữ cả chữ đầu lẫn cuối, điểm khớp dãy ký tự tăng từ 1 lên 1,5.
-
-Khi gặp tên đường sau số nhà hoặc địa danh có tiền tố hành chính, chương trình hạn chế sửa gần đúng nếu các từ đều có vẻ đầy đủ và đã xuất hiện trong từ điển. Quy tắc này có thể bỏ sót lỗi gõ tạo thành một từ hợp lệ.
-
-Khi ít nhất hai trường còn nhiều lựa chọn, thuật toán giữ tối đa tám phương án sau mỗi bước, theo thứ tự tỉnh, phường rồi đường. Điểm của mỗi phương án kết hợp mức khớp từng tên và các từ chung giữa các thành phần. Mỗi địa chỉ được xử lý độc lập.
-
-## Định dạng dữ liệu
-
-Mỗi tệp danh sách có một tên địa danh trên mỗi dòng và dùng UTF-8. `test.json` là một mảng các trường hợp, mỗi trường hợp có địa chỉ cùng kết quả mong đợi:
-
-```json
-[
-  {
-    "address": "Đường Phạm Viết Chánh, Phường Cẩm Lệ, Thành phố Đà Nẵng",
-    "result": {
-      "street": "Phạm Viết Chánh",
-      "ward": "Cẩm Lệ",
-      "province": "Đà Nẵng"
-    }
-  }
-]
-```
-
-Dùng chuỗi rỗng `""` cho từng trường bị thiếu. Luôn giữ đủ ba khóa trong `result`.
-
-## Kết quả đánh giá
-
-Notebook tính độ chính xác cho từng trường, điểm tổng hợp trên thang 10 và thời gian xử lý tối đa/trung bình trên mỗi địa chỉ. Báo cáo Excel có hai trang:
-
-- `summary`: số trường đúng, tổng số trường, điểm và thời gian.
-- `details`: địa chỉ, kết quả mong đợi, kết quả dự đoán và các cột đúng/sai.
-
-Giới hạn thời gian cần được xác nhận bằng cách chạy trên bộ dữ liệu và môi trường chấm tương ứng; README không thay cho kết quả đo.
+Thời gian được tính bằng giây cho mỗi lần gọi `process()`, không bao gồm thời gian đọc dữ liệu, khởi tạo lớp hoặc ghi Excel. Giới hạn trung bình là 0,01 giây và giới hạn tối đa là 0,1 giây cho một địa chỉ.
